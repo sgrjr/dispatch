@@ -15,7 +15,9 @@ use Symfony\Component\Console\Output\OutputInterface;
  *
  * Reused by every `--remote` verb (WS1) and the session commands (WS2) so the
  * transport, token handling, and error posture are defined once. The session
- * token lives in a dotfile OUTSIDE the repo, owner-only (0600), and is deleted
+ * token lives in a dotfile OUTSIDE the repo, owner-only (0600), one per agent
+ * session key so concurrent agents never touch each other's (agentTokenPath()),
+ * and is deleted
  * the moment the server says it's dead (401) — but an INVOLUNTARY death also
  * writes a sibling drop marker (`<token_path>.dropped`), so sessions auto-expire
  * into a first-class state instead of a silent absence: sticky verbs fail loud
@@ -133,6 +135,10 @@ trait TalksToAgentApi
         }
 
         if ($base === null || $this->agentToken() === null) {
+            if ($base !== null) {
+                $this->noteForeignBoxWideToken();
+            }
+
             return $this->resolvedRemoteTarget = false;
         }
 
@@ -314,6 +320,23 @@ trait TalksToAgentApi
         return $url !== '' ? rtrim($url, '/') : null;
     }
 
+    /**
+     * Where THIS agent's session lives: the token, the pending request
+     * (public_id/device_code), the drop marker and the breadcrumb all hang off
+     * this one path, so request / status / refresh / end are scoped by it.
+     *
+     *   1. config `agent.remote.token_path` / DISPATCH_AGENT_TOKEN_PATH — an
+     *      exact path the operator chose (taken literally, never scoped).
+     *   2. an AGENT SESSION KEY (see agentSessionKey()) — a per-agent file:
+     *      ~/.dispatch/sessions/<key>/agent-token.json
+     *   3. otherwise the box-wide ~/.dispatch/agent-token.json (a human at a
+     *      terminal, or an agent harness that exposes no session id).
+     *
+     * Before (2) existed every agent on a box shared the box-wide file, so a
+     * second agent's session:request overwrote the first agent's live token,
+     * and one agent's session:end surrendered everyone's — the session
+     * vanished from under the agent that was using it.
+     */
     protected function agentTokenPath(): string
     {
         // Same shallow-merge fallback as agentBaseUrl() for the token path.
@@ -322,9 +345,95 @@ trait TalksToAgentApi
             return $path;
         }
 
+        $dir = $this->agentDotDir();
+        $key = $this->agentSessionKey();
+
+        return $key !== null
+            ? $dir.DIRECTORY_SEPARATOR.'sessions'.DIRECTORY_SEPARATOR.$key.DIRECTORY_SEPARATOR.'agent-token.json'
+            : $dir.DIRECTORY_SEPARATOR.'agent-token.json';
+    }
+
+    /** The per-user ~/.dispatch directory. */
+    protected function agentDotDir(): string
+    {
         $home = getenv('HOME') ?: getenv('USERPROFILE') ?: sys_get_temp_dir();
 
-        return rtrim($home, "/\\").DIRECTORY_SEPARATOR.'.dispatch'.DIRECTORY_SEPARATOR.'agent-token.json';
+        return rtrim($home, "/\\").DIRECTORY_SEPARATOR.'.dispatch';
+    }
+
+    /**
+     * The identity of the agent process making this call, so concurrent agents
+     * on one box each hold their own session. Read from the first non-empty
+     * env var in `agent.remote.session_key_env` (default: DISPATCH_AGENT_SESSION,
+     * then Claude Code's CLAUDE_CODE_SESSION_ID, which every shell a Claude
+     * Code session spawns inherits — subagents included). Null = no key, use
+     * the box-wide file. Sanitized to a safe single path segment.
+     */
+    protected function agentSessionKey(): ?string
+    {
+        $names = config('dispatch.agent.remote.session_key_env');
+        if (! is_array($names) || $names === []) {
+            $names = ['DISPATCH_AGENT_SESSION', 'CLAUDE_CODE_SESSION_ID'];
+        }
+
+        foreach ($names as $name) {
+            if (! is_string($name) || $name === '') {
+                continue;
+            }
+
+            $raw = getenv($name);
+            if ($raw === false || $raw === '') {
+                $raw = env($name);
+            }
+            if (! is_string($raw)) {
+                continue;
+            }
+
+            $key = substr(trim(preg_replace('/[^A-Za-z0-9._-]+/', '_', trim($raw)), '._'), 0, 100);
+            if ($key !== '') {
+                return $key;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * When this agent runs under its own session key, a token in the BOX-WIDE
+     * file belongs to someone else (a pre-scoping client, or a human at a
+     * terminal) and is deliberately not read. Say so once, so an agent that
+     * collected its token before the upgrade sees why it reads as "no session".
+     */
+    protected function noteForeignBoxWideToken(): void
+    {
+        if ($this->agentSessionKey() === null || config('dispatch.agent.remote.token_path') || env('DISPATCH_AGENT_TOKEN_PATH')) {
+            return;
+        }
+
+        $legacy = $this->agentDotDir().DIRECTORY_SEPARATOR.'agent-token.json';
+        if (! is_file($legacy)) {
+            return;
+        }
+
+        $data = json_decode((string) @file_get_contents($legacy), true);
+        if (! is_array($data) || empty($data['token'])) {
+            return;
+        }
+
+        $this->sideNote("<comment>Note: a box-wide agent token exists at {$legacy}, but this agent's session is scoped to {$this->agentTokenPath()} and does not use it. If that token was yours (collected before per-agent sessions), request your own: `php artisan dispatch:session:request --wait`.</comment>");
+    }
+
+    /** Remove this agent's per-session directory once it holds nothing. */
+    protected function pruneEmptySessionDir(): void
+    {
+        if ($this->agentSessionKey() === null) {
+            return;
+        }
+
+        $dir = dirname($this->agentTokenPath());
+        if (str_contains($dir, DIRECTORY_SEPARATOR.'sessions'.DIRECTORY_SEPARATOR) && is_dir($dir) && count((array) @scandir($dir)) <= 2) {
+            @rmdir($dir);
+        }
     }
 
     /**
@@ -666,6 +775,7 @@ trait TalksToAgentApi
 
         if ($requireToken && $this->agentToken() === null) {
             $this->error('No agent session token. Run `dispatch:session:request`, get it approved, then `dispatch:session:status`.');
+            $this->noteForeignBoxWideToken();
             if (($drop = $this->sessionDropMarker()) !== null) {
                 $this->line('Context: the previous session was dropped — '.($drop['reason'] ?? 'unknown reason').' ('.($drop['at'] ?? '?').'). `dispatch:session:refresh --wait` renews it with the same identity/scopes.');
             }

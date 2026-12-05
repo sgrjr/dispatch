@@ -50,6 +50,7 @@ class DispatchSessionEnd extends Command
             $hadDrop = $this->sessionDropMarker() !== null || $this->sessionBreadcrumb() !== null;
             $this->clearSessionDropMarker();
             $this->clearSessionBreadcrumb();
+            $this->pruneEmptySessionDir();
             $this->info('No active agent session token — nothing to end.');
             if ($hadDrop) {
                 $this->line('Session guard cleared — bare verbs act on the local DB again (`dispatch:session:refresh` would have renewed the session instead).');
@@ -75,6 +76,7 @@ class DispatchSessionEnd extends Command
             $this->forgetToken();
             $this->clearSessionDropMarker();
             $this->clearSessionBreadcrumb();
+            $this->pruneEmptySessionDir();
             $this->info('Session ended — server session revoked, local token cleared.');
             if ($metrics !== null) {
                 $this->line('Session metrics recorded: '.AgentMetrics::summaryLine($metrics));
@@ -89,6 +91,7 @@ class DispatchSessionEnd extends Command
         if ($this->agentToken() === null) {
             $this->clearSessionDropMarker();
             $this->clearSessionBreadcrumb();
+            $this->pruneEmptySessionDir();
             $this->line('Session was already inactive; local token cleared.');
 
             return self::SUCCESS;

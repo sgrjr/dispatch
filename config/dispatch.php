@@ -618,6 +618,13 @@ return [
         'remote' => [
             'url' => env('DISPATCH_AGENT_REMOTE_URL'),
             'token_path' => env('DISPATCH_AGENT_TOKEN_PATH'),
+            // Per-agent sessions: with no explicit token_path, the first
+            // non-empty env var named here keys the session file
+            // (~/.dispatch/sessions/<key>/agent-token.json), so concurrent
+            // agents on one box each request, refresh and end their OWN
+            // session. CLAUDE_CODE_SESSION_ID is set by Claude Code in every
+            // shell it spawns. No value found = the box-wide file.
+            'session_key_env' => ['DISPATCH_AGENT_SESSION', 'CLAUDE_CODE_SESSION_ID'],
             // Sticky remote: while an approved session token exists (the dotfile
             // is created at approval and deleted on session:end/401), the verbs
             // default to the remote — a loud target line names the host on every

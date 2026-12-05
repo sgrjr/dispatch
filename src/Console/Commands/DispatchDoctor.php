@@ -373,7 +373,7 @@ class DispatchDoctor extends Command
                 return;
             }
 
-            $this->add('info', 'agent_token', "No agent session token at {$path} (the path this client resolves — config `agent.remote.token_path`, else DISPATCH_AGENT_TOKEN_PATH, else \$HOME/\$USERPROFILE). Normal outside a commissioned run.");
+            $this->add('info', 'agent_token', "No agent session token at {$path} (the path this client resolves — config `agent.remote.token_path`, else DISPATCH_AGENT_TOKEN_PATH, else \$HOME/\$USERPROFILE/.dispatch, per agent under sessions/<key> when a session key env var is set — key: ".($this->agentSessionKey() ?? 'none, box-wide')."). Normal outside a commissioned run.");
 
             return;
         }
