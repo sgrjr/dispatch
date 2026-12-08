@@ -1544,7 +1544,7 @@ class DispatchTaskService
 
         $attributes = [
             'title' => $title,
-            'type' => $task->type,
+            'type' => self::askType($task),
             'priority' => $task->priority,
             'status' => 'open',
             'description' => $note === '' ? $origin : "{$origin}\n\n{$note}",
@@ -1571,6 +1571,19 @@ class DispatchTaskService
         app(DispatchNotifier::class)->taskAssigned($new, null, (int) $to->getAuthIdentifier(), $actor);
 
         return $new;
+    }
+
+    /**
+     * An ASK is a QUESTION (v0.12.3): its type is `dispatch.workflow.ask_type` (default `question`), so every
+     * question on the board is one kind of task, whatever it is about; the task it came from stays linked through
+     * `origin`. A host whose vocabulary has no such type (or sets ask_type to null) keeps the old behaviour: the ask
+     * inherits the asked-about task's type.
+     */
+    public static function askType(Task $task): ?string
+    {
+        $type = config('dispatch.workflow.ask_type', 'question');
+
+        return is_string($type) && in_array($type, Task::types(), true) ? $type : $task->type;
     }
 
     /** A human-readable name for a message — falls back to the auth id. */

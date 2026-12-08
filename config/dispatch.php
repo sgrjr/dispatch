@@ -125,7 +125,10 @@ return [
     | decision. A custom vocab that drops `resolved` simply never offers it.
     */
     'workflow' => [
-        'types' => ['bug', 'feature', 'chore', 'debt', 'verify'],
+        // `question` (v0.12.3): an ASK is filed as this type (see `ask_type`).
+        'types' => ['bug', 'feature', 'chore', 'debt', 'verify', 'question'],
+        // The type an ASK's question task is filed as; null = inherit the asked-about task's type.
+        'ask_type' => 'question',
         'priorities' => ['blocker', 'high', 'medium', 'low'],
         'statuses' => ['triage', 'open', 'in_progress', 'verifying', 'backburner', 'done', 'resolved', 'declined'],
 

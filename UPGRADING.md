@@ -1,5 +1,20 @@
 # Upgrading `sgrjr/dispatch`
 
+## An Ask is a `question` (v0.12.3)
+
+**A handoff ASK's task is now filed as type `question`**, not as the asked-about task's type: every question on the
+board is one kind of task, whatever it is about (`origin` still links the task it came from). `question` joins the
+default types (`Task::TYPES`, `dispatch.workflow.types`), and `dispatch.workflow.ask_type` (default `question`) names
+the type.
+
+- A host that PUBLISHED `dispatch.workflow` replaces the whole array: add `question` to its `types` to get this. A
+  vocabulary without it (or `ask_type` => null) keeps the old behaviour: the ask inherits the asked-about type.
+- Existing asks keep their type; nothing is rewritten.
+
+```bash
+composer update sgrjr/dispatch
+```
+
 ## One "Assign to" panel on the task page (R33)
 
 **TaskShow's Properties card no longer has an Assignee select.** It wrote the

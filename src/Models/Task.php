@@ -26,7 +26,8 @@ class Task extends Model
      * kind; write it and the label follows on save — so every caller keeps
      * working while the vocabulary moves to tags. See UPGRADING.md.
      */
-    public const TYPES = ['bug', 'feature', 'chore', 'debt', 'verify'];
+    // `question` (v0.12.3): an ASK is filed as one (DispatchTaskService::askType()).
+    public const TYPES = ['bug', 'feature', 'chore', 'debt', 'verify', 'question'];
 
     /** The label namespace that carries a task's kind. */
     public const KIND_PREFIX = 'kind:';

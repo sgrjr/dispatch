@@ -355,6 +355,27 @@ test('handoff ASK always mints a linked task, even within the SAME lane, and blo
         ->and($event->body)->toContain('Asked');
 });
 
+test('an ASK is filed as a QUESTION (v0.12.3); a vocabulary without the type, or ask_type null, inherits the asked-about type', function () {
+    bindHandoffLaneResolver(lanesByUser: [256 => ['ops'], 257 => ['ops']]);
+    $asker = dispatchMakeUser(256);
+    $recipient = dispatchMakeUser(257);
+    $svc = app(DispatchTaskService::class);
+    $ask = function (string $title) use ($svc, $asker, $recipient) {
+        $task = $svc->create(['title' => $title, 'type' => 'bug', 'lane' => 'ops', 'assignee_user_id' => $asker->id]);
+        $svc->handoff($task, $recipient, $asker, ['ask' => true]);
+
+        return Task::query()->where('origin_type', 'task')->where('origin_id', $task->code)->firstOrFail()->fresh();
+    };
+
+    expect($ask('a bug to ask about')->type)->toBe('question');
+
+    config(['dispatch.workflow.ask_type' => null]);
+    expect($ask('inherits when ask_type is null')->type)->toBe('bug');
+
+    config(['dispatch.workflow.ask_type' => 'question', 'dispatch.workflow.types' => ['bug', 'feature']]);
+    expect($ask('inherits when the vocabulary has no question')->type)->toBe('bug');
+});
+
 test('handoff ASK keeps the "Asked from" back-reference in the description even with a note, and marks the title as a question (TASK-1525)', function () {
     bindHandoffLaneResolver(lanesByUser: [254 => ['ops'], 255 => ['support']]);
     $asker = dispatchMakeUser(254);
@@ -428,7 +449,8 @@ test('handoff ASK carries the topic but not the labels — a question ABOUT the 
     $askTask = Task::query()->where('origin_type', 'task')->where('origin_id', $task->code)->firstOrFail();
     expect($askTask->topic_type)->toBe('account')
         ->and($askTask->topic_id)->toBe('ACCT-2')
-        ->and($askTask->labels)->toBeEmpty();
+        // none of the asked-about task's labels; its only label is its own type (v0.12.3: an ask is a question)
+        ->and($askTask->labels->pluck('name')->all())->toBe(['kind:question']);
 });
 
 test('handoff ASK never closes the asker\'s task', function () {
