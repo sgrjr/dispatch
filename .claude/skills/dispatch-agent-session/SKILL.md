@@ -173,11 +173,18 @@ Notes on the loop:
   {{ loud_priorities }} are loud — they email the people the task concerns — so
   they are for real urgency only, never a default.
 <!-- dispatch:endif -->
+<!-- dispatch:if host_order -->
+- **`next`, `claim` and `queue` follow {{ app_name }}'s own order.** {{ host_order }}
+  Take the task you are offered: the order is the mandate. Focus steering is
+  not used here (`--no-focus` changes nothing); claim-by-code still takes a
+  named task out of turn when a person hands you one.
+<!-- dispatch:else -->
 - `next`/`claim` are **focus-steered** — production runs a Focus that steers you
   to the sanctioned work first (it never starves; empty/busy focuses fall
   through). That's the mandate and normally what you WANT. Use `--no-focus` only
   when the commission explicitly says to ignore it. (`queue` isn't steered;
   claim-by-code ignores steering.)
+<!-- dispatch:endif -->
 - Claim is atomic and race-safe. A named code is honored only while the task is
   still unclaimed (open/triage) — an empty, non-zero result means someone else
   has it: skip it, don't force it.

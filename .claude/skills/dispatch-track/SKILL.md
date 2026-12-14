@@ -129,9 +129,11 @@ setup required. Sensible starting conventions:
   them with usage, or the board) before inventing a new one; reuse what's
   already there. A near-duplicate you mint becomes a one-off label someone has
   to clean up at `{{ labels_path }}` later
+<!-- dispatch:if focuses_path -->
 - `epic:<slug>` — an epic is now just a single-label **Focus**: tag it with an
   `epic:<slug>` label and manage the steering lens at `{{ focuses_path }}`. There
   is no special epic type anymore.
+<!-- dispatch:endif -->
 
 **Label kinds** decide where a label renders: `area:*` / `epic:*` are
 **elevated** (navigational — they lead cards/rows and a board can lane by them);
@@ -248,9 +250,14 @@ parse against that instead of guessing field names from examples.
    Scope with `--label=*` (e.g. `--label=kind:chore`) the same way you'd scope `next`. This
    matters whenever more than one agent (or an agent and a human) might pull
    from the same backlog — `next` alone is just a preview and doesn't
-   reserve anything. When an active **Focus** exists, `next`/`claim` steer
+   reserve anything.
+<!-- dispatch:if host_order -->
+   `next`, `claim` and `queue` follow {{ app_name }}'s own order: {{ host_order }}
+<!-- dispatch:else -->
+   When an active **Focus** exists, `next`/`claim` steer
    toward its matches first (it never starves — an empty focus falls through);
    `--no-focus` ignores it, and `queue` is never steered.
+<!-- dispatch:endif -->
 
 4. **Do the work** the task describes. This is a normal coding session —
    nothing Dispatch-specific here.

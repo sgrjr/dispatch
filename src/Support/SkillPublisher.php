@@ -71,6 +71,10 @@ class SkillPublisher
             'focuses_path' => '/'.trim((string) config('dispatch.routes.prefix', 'dispatch'), '/').'/focuses',
             'labels_path' => '/'.trim((string) config('dispatch.routes.prefix', 'dispatch'), '/').'/labels',
             'code_lane' => (string) (config('dispatch.agent.lane') ?? ''),
+            // One sentence on the host's own order, when it binds a TaskOrderer
+            // that replaces priority / position / Focus steering. Empty = the
+            // package's own order, and the skills describe Focus steering.
+            'host_order' => '',
             // The priorities that EMAIL the people a task concerns — so an agent
             // knows filing at one of them is a loud act, not a default.
             'loud_priorities' => implode(', ', array_map(fn ($p) => '`'.$p.'`', (array) config('dispatch.notifications.email_priorities', []))),

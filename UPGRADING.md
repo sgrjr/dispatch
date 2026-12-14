@@ -1,5 +1,15 @@
 # Upgrading `sgrjr/dispatch`
 
+## Skills for a host with its own order (v0.14.1)
+
+Two optional skill vars (`dispatch.skills.vars`), for a host that binds its own `TaskOrderer`:
+
+- `host_order`: one sentence on how the host orders work. When set, the agent-session and track skills say that
+  `next` / `claim` / `queue` follow the host's order and drop the Focus-steering text.
+- `focuses_path` set to `''` drops the "an epic is a single-label Focus" line from the track skill.
+
+Left unset, the skills read exactly as before. Re-run `php artisan dispatch:skills:publish` after changing them.
+
 ## The task orderer (v0.14.0)
 
 **A new contract, `Sgrjr\Dispatch\Contracts\TaskOrderer` (`dispatch.contracts.orderer`), decides which task comes

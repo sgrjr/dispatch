@@ -280,6 +280,8 @@ return [
             // 'focuses_path' => '/dispatch/focuses',
             // 'labels_path' => '/dispatch/labels',
             // 'code_lane' => 'engineering:developer',      // where code work is filed
+            // 'host_order' => 'The board ranks every task itself.', // only with your own contracts.orderer
+            // 'focuses_path' => '',                        // '' when Focus steering is not used
         ],
     ],
 
