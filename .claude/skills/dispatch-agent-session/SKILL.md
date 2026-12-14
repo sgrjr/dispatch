@@ -191,14 +191,17 @@ Notes on the loop:
   find your code later — pass the sha you already know. Without it the next reader
   reconstructs the mapping by grepping commit messages; that archaeology has been
   paid for in full at least once, over 112 tasks.
-- **Due dates are yours to set — don't hand them back to the human.** `--due=`
-  on `dispatch:add` files a task with its deadline already on it; `--due=` on
-  `dispatch:done` sets the review-by as you close (the natural pairing with
-  `--status=verifying`). Anything Carbon parses works — `2026-08-15` or
-  `"+3 days"`, resolved on YOUR clock and sent as ISO 8601; `done --due=""`
-  clears an existing date and omitting the flag leaves it untouched. The change
-  is memorialized on the timeline, so never write the review-by into a note and
-  ask the operator to set the real one in the UI — that detour is retired.
+- **A due date is a real-world deadline, and only that.** Set `--due=` (on
+  `dispatch:add` or `dispatch:done`) when something outside the board fixes the
+  day: a customer was promised it, a contract or filing date, an event, a
+  callback someone agreed to. ⛔ Never invent one: no "review by" date on a
+  `verifying` hand-off, no "+3 days" to make a task look urgent. A made-up date
+  goes past due, rings people, and teaches them to ignore dates (one board had
+  14 such dates, nearly all past due). Urgency is priority; "not before" is
+  `--start=`. When a real deadline exists, set it yourself instead of asking
+  the human to: anything Carbon parses works (`2026-08-15`), resolved on YOUR
+  clock and sent as ISO 8601; `done --due=""` clears a date and omitting the
+  flag leaves it untouched. The change is memorialized on the timeline.
 - **A start date (`--start=`) means "not before".** Same flags and tri-state
   as `--due` on `add` and `done` (and `starts_at` on a batch op). A task whose
   start date is still ahead is **not offered by `next`, `claim` or `queue`**,
@@ -229,7 +232,7 @@ feels finished.**
 | Close as | When |
 |---|---|
 | `done` | You verified the change end-to-end yourself and it's self-contained. Still the common case — don't hedge. |
-| `--status=verifying` | Something only a human can do remains: a visual/UX check, a prod-data/credential check, a migration or backfill whose *result* someone must eyeball, high blast radius (auth, billing, data integrity), or the task asked for sign-off. **Name the exact check** in the result or a note — a bare `verifying` with no stated ask is noise. If the check has a deadline, attach it in the same call with `--due=` instead of writing it in prose. Can't articulate a check? It's `done` (or you're not finished — keep `in_progress`). |
+| `--status=verifying` | Something only a human can do remains: a visual/UX check, a prod-data/credential check, a migration or backfill whose *result* someone must eyeball, high blast radius (auth, billing, data integrity), or the task asked for sign-off. **Name the exact check** in the result or a note — a bare `verifying` with no stated ask is noise. If the check has a real-world deadline (a date something outside the board fixes), attach it in the same call with `--due=`; never invent a review-by date. Can't articulate a check? It's `done` (or you're not finished — keep `in_progress`). |
 
 **"Waiting on a deploy" is NOT a `verifying` check.** If the code is committed and
 the only thing left is *"has this shipped to prod yet"*, close it **`done`** — the
