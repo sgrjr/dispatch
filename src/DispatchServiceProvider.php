@@ -48,6 +48,9 @@ class DispatchServiceProvider extends ServiceProvider
         // Where attachment bytes live (a private disk by default; a host's own
         // file system when it binds one) — same fallback for older configs.
         $this->app->singleton(\Sgrjr\Dispatch\Contracts\AttachmentStore::class, fn ($app) => $app->make(config('dispatch.contracts.attachment_store', \Sgrjr\Dispatch\Services\DiskAttachmentStore::class)));
+        // The ordering seam (next / claim / queue / agent API), same fallback:
+        // a config published before it existed keeps the package's own order.
+        $this->app->singleton(\Sgrjr\Dispatch\Contracts\TaskOrderer::class, fn ($app) => $app->make(config('dispatch.contracts.orderer', \Sgrjr\Dispatch\Support\DefaultTaskOrderer::class)));
 
         // TASK-1059 — the agent holder (`dispatch.agent.holder`), resolved at
         // most once per request/job.

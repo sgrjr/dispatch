@@ -1,5 +1,22 @@
 # Upgrading `sgrjr/dispatch`
 
+## The task orderer (v0.14.0)
+
+**A new contract, `Sgrjr\Dispatch\Contracts\TaskOrderer` (`dispatch.contracts.orderer`), decides which task comes
+first** on `next`, `claim`, `queue` and the agent API. The default, `DefaultTaskOrderer`, is the order the package
+always had (actionable first on a pick, priority, position, id, with Focus steering), so nothing changes until a
+host binds its own. No migration, and a published config without the key gets the default.
+
+- A host orderer implements `forNext()`, `forQueue()` (ORDER BY terms only: the builder may be row-locked) and
+  `pick()` (return `$candidates()->first()` to stop steering by Focus). Extend `DefaultTaskOrderer` to change one.
+- An orderer never filters. A task handed to the agent holder is still served first; the service adds that.
+- `DispatchTaskService::orderForNext()`, `orderForQueue()` and `steeredFirst()` keep their signatures and now
+  delegate. The list and board pages keep their own column sorts.
+
+```bash
+composer update sgrjr/dispatch
+```
+
 ## Runbooks (v0.13.0)
 
 **A new task kind, `runbook`, and a new agent verb, `runbook`.** An agent files ONE task of ordered, structured

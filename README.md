@@ -130,6 +130,7 @@ Dispatch's portability seams are bound in `config/dispatch.php` under
 | **TopicResolver** | `Sgrjr\Dispatch\Contracts\TopicResolver` | `NullTopicResolver` — no-op | Resolves a task's `topic_type`/`topic_id` anchor (what it's ABOUT) into a model/label/URL, and stamps the `topic_account_key` rollup. See "Anchor fields" below |
 | **OriginResolver** | `Sgrjr\Dispatch\Contracts\OriginResolver` | `NullOriginResolver` — no-op | Resolves a task's `origin_type`/`origin_id` anchor (where it came FROM) into a model/label/URL. See "Anchor fields" below |
 | **LaneResolver** | `Sgrjr\Dispatch\Contracts\LaneResolver` | `NullLaneResolver` — no-op (inert) | Validates/labels/lists lanes (the department, or role sub-lane, that WORKS a task) and decides who may route/claim into one. See "Lanes" below |
+| **TaskOrderer** | `Sgrjr\Dispatch\Contracts\TaskOrderer` | `DefaultTaskOrderer` — priority, position, id; a pick is steered by the active Focuses | Which task comes first on `next`, `claim`, `queue` and the agent API (`contracts.orderer`). It orders and picks; it never filters. A host that binds its own owns the order everywhere at once, and Focus steering applies only if its `pick()` keeps it. A task handed to the agent holder is still served first |
 
 Neither TopicResolver, OriginResolver, nor LaneResolver ever filters a query
 or widens visibility — that stays exclusively `DispatchGate::scopeVisible()`'s

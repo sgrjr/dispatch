@@ -85,6 +85,12 @@ return [
         // package). The default keeps them on `attachments.disk`; a host binds
         // its own AttachmentStore to keep them in its own file system.
         'attachment_store' => \Sgrjr\Dispatch\Services\DiskAttachmentStore::class,
+
+        // The ordering seam: which task comes first on `next`, `claim`,
+        // `queue` and the agent API. The default is priority, position, id,
+        // with Focus steering on a pick. A host binds its own TaskOrderer to
+        // own the order (and may then stop steering by Focus).
+        'orderer' => \Sgrjr\Dispatch\Support\DefaultTaskOrderer::class,
     ],
 
     /*

@@ -9,6 +9,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Sgrjr\Dispatch\Contracts\TaskOrderer;
 use Sgrjr\Dispatch\Contracts\DispatchNotifier;
 use Sgrjr\Dispatch\Contracts\LaneResolver;
 use Sgrjr\Dispatch\Contracts\SubmitterResolver;
@@ -466,17 +467,16 @@ class DispatchTaskService
     }
 
     /**
-     * The `next`/`claim` candidate ordering: actionable-first, then configured
-     * priority rank, then manual position, then id. Uses Task::prioritySql()
-     * (config-aware) rather than a hardcoded priority CASE — identical ordering
-     * under the default vocab (relative order is what matters, not the rank
-     * values), and correct under a custom priority vocab too.
+     * The `next`/`claim` candidate ordering. The order itself belongs to the
+     * bound {@see TaskOrderer} (`dispatch.contracts.orderer`; the default is
+     * actionable-first, configured priority rank, position, id).
      *
      * TASK-1059 — with an agent holder configured, an UNSTARTED task it holds
      * (open/triage) comes before everything else: a task explicitly handed to
      * an agent outranks the general backlog. Only unstarted ones, so `next`
      * never leads with a held task another session has already claimed (which
-     * `claim` could not give it anyway).
+     * `claim` could not give it anyway). This is a serving guarantee, not part
+     * of the order, so it is applied here and no orderer can drop it.
      */
     public function orderForNext(Builder $q): Builder
     {
@@ -487,23 +487,17 @@ class DispatchTaskService
             );
         }
 
-        return $q
-            ->orderByRaw(Task::actionableFirstSql())
-            ->orderByRaw(Task::prioritySql())
-            ->orderBy('position')
-            ->orderBy('id');
+        return app(TaskOrderer::class)->forNext($q);
     }
 
     /**
-     * The `queue` ordering: configured priority rank, then position, then id —
-     * NO status term (a flat priority list, unlike {@see orderForNext()}).
+     * The `queue` ordering, from the bound {@see TaskOrderer} (the default is
+     * configured priority rank, then position, then id: a flat priority list
+     * with NO status term, unlike {@see orderForNext()}).
      */
     public function orderForQueue(Builder $q): Builder
     {
-        return $q
-            ->orderByRaw(Task::prioritySql())
-            ->orderBy('position')
-            ->orderBy('id');
+        return app(TaskOrderer::class)->forQueue($q);
     }
 
     /**
@@ -531,31 +525,18 @@ class DispatchTaskService
     }
 
     /**
-     * Steer a single-candidate pick through the active focuses. When $applyFocus
-     * is true, each active focus (highest rank first) gets a turn: the first
-     * focus that yields a task wins; a focus whose matches are all absent — or,
-     * under FOR UPDATE SKIP LOCKED, all currently locked — yields null and
-     * steering falls through to the NEXT focus, then finally the unsteered base.
-     * Steer, never block or starve: a busy focus never stalls the loop.
+     * Take the one task of a single-candidate pick, through the bound
+     * {@see TaskOrderer}. The default steers through the active focuses when
+     * $applyFocus is true (highest rank first, falling through a focus with no
+     * free match to the next, then to the unsteered base: steer, never block
+     * or starve). A host orderer may not steer at all.
      *
      * $baseQuery must return a FRESH builder per call (a Builder is single-use
      * once ->first() runs, and each focus probes its own copy).
      */
     public function steeredFirst(bool $applyFocus, \Closure $baseQuery): ?Task
     {
-        if ($applyFocus) {
-            /** @var class-string $focusModel */
-            $focusModel = config('dispatch.models.focus', \Sgrjr\Dispatch\Models\Focus::class);
-
-            foreach ($focusModel::query()->active()->ranked()->get() as $focus) {
-                $task = $focus->applyTo($baseQuery())->first();
-                if ($task !== null) {
-                    return $task;
-                }
-            }
-        }
-
-        return $baseQuery()->first();
+        return app(TaskOrderer::class)->pick($applyFocus, $baseQuery);
     }
 
     /**
