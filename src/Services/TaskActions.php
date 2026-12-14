@@ -22,6 +22,21 @@ use Sgrjr\Dispatch\Support\TaskAction;
  */
 final class TaskActions
 {
+    /** Who the agent is, while a kind's perform() runs (see currentAgentMeta()). */
+    private static array $agentMeta = [];
+
+    /**
+     * The agent identity of the action being performed right now ([] for a
+     * person, or outside perform()): perform() hands a kind only the user, so a
+     * kind that writes its own timeline event reads who the agent was here.
+     *
+     * @return array<string, mixed>
+     */
+    public static function currentAgentMeta(): array
+    {
+        return self::$agentMeta;
+    }
+
     /**
      * What a surface needs to render a kind's controls, or null for a plain
      * task (or one whose kind is no longer registered): the defaults apply.
@@ -112,7 +127,13 @@ final class TaskActions
         $declared = array_map(fn (array $i) => (string) $i['key'], $action->inputs);
         $input = array_intersect_key($input, array_flip($declared));
 
-        $message = TaskKinds::asKind(fn () => $kind->perform($task, $key, $user, $input));
+        $outer = self::$agentMeta;
+        self::$agentMeta = $agentMeta;
+        try {
+            $message = TaskKinds::asKind(fn () => $kind->perform($task, $key, $user, $input));
+        } finally {
+            self::$agentMeta = $outer;
+        }
 
         $task->recordEvent(
             TaskComment::EVENT_ACTION,

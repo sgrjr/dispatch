@@ -545,7 +545,7 @@ return [
         'verb_throttle' => env('DISPATCH_AGENT_VERB_THROTTLE', '120,1'),
         // TASK-1328 — 'attach' uploads a local file onto a task (or one of its
         // comments): the write counterpart to 'attachment' (the download).
-        'verbs' => ['next', 'queue', 'show', 'add', 'note', 'done', 'claim', 'batch', 'handoff', 'perform', 'attachment', 'attach'],
+        'verbs' => ['next', 'queue', 'show', 'add', 'note', 'done', 'claim', 'batch', 'handoff', 'perform', 'attachment', 'attach', 'runbook'],
 
         // TASK-999 (R24) — the lane an agent session SERVES by default: which
         // work `next`/`claim` will offer it. Null (the default) = unrestricted,
@@ -777,5 +777,34 @@ return [
     */
     'task_kinds' => [
         'approval' => \Sgrjr\Dispatch\Kinds\ApprovalKind::class,
+        'runbook' => \Sgrjr\Dispatch\Kinds\RunbookKind::class,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Runbooks (v0.13.0)
+    |--------------------------------------------------------------------------
+    |
+    | A RUNBOOK is a task kind (Sgrjr\Dispatch\Kinds\RunbookKind) an agent files
+    | with `dispatch:runbook`: ordered steps, each naming the task it checks, where
+    | it happens, what to do and what should be seen. A person (or, for a step
+    | marked `actor: agent`, an agent) records Pass / Fail / Skip per step; a
+    | checked task whose steps all passed closes itself.
+    |
+    | `type`            the task type a runbook is filed as (falls back to the first
+    |                   type in `workflow.types` when this one is not in the vocabulary).
+    | `handoff_status`  the status an agent hands work back in. ONLY a task in it is
+    |                   closed when its runbook steps all pass.
+    | `hosts`           host label => base URL, so a step's `path` becomes a link
+    |                   (`url` in the panel). Null = no base: the url is the bare path.
+    |
+    */
+    'runbook' => [
+        'type' => 'verify',
+        'handoff_status' => 'verifying',
+        'hosts' => [
+            'production' => env('DISPATCH_RUNBOOK_HOST_PRODUCTION'),
+            'dev' => env('DISPATCH_RUNBOOK_HOST_DEV'),
+        ],
     ],
 ];

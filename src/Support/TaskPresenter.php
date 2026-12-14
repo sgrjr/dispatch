@@ -211,6 +211,35 @@ class TaskPresenter
                 'response' => '{message: string|null, task: <full shape + kind>}',
                 'refusals' => '403 = not offered to an agent (a person\'s action, e.g. an approval\'s Approve / Deny); 422 = a missing input or the kind refused; 404 = no such task',
             ],
+            // v0.13.0 — `dispatch:runbook <file>` · POST agent/runbook (scope `runbook`).
+            // When a close needs a human check, file the checks as a RUNBOOK (a task kind)
+            // instead of a prose list on a `verifying` task.
+            'runbook' => [
+                'file' => [
+                    'title' => 'string, 3 to 255 characters (--title overrides)',
+                    'steps' => '[step, …] — 1 to 200; a bare list of steps is accepted as the whole file',
+                    'lane' => 'string|null — as on `add` (--lane)',
+                    'assignee' => 'string|null — a user email or id (--assign)',
+                    'priority' => Task::priorities(),
+                    'labels' => 'string[] — besides `kind:runbook`, which every runbook carries (--label)',
+                ],
+                'step' => [
+                    'id' => 'string, [a-z0-9-]{1,40}, unique within the runbook',
+                    'about' => 'string[] — codes of the tasks this step checks (may be empty); every one must exist',
+                    'host' => 'string, at most 40 — where it happens, e.g. "dev" or "production"',
+                    'kind' => 'page | command | decision',
+                    'actor' => 'person | agent — agent = an agent may ALSO record this step\'s outcome; person = only a person may',
+                    'path' => 'string|null — for a page step a relative path beginning with "/"',
+                    'do' => 'string, required, at most 2000 — what to do',
+                    'expect' => 'string, required, at most 2000 — what should be seen',
+                    'note' => 'string|null, at most 2000',
+                ],
+                'filed' => 'the task carries the marker context.runbook = {version: 1, steps: [...]} (system set, never edited) and the label kind:runbook; its description is the steps as readable markdown',
+                'dry_run' => '--dry-run (POST dry_run: true) validates and returns {dry_run: true, plan: {title, steps, hosts: {host: n}, about: [{code, title, status, steps: [id], would_close: bool}]}} without writing',
+                'record' => 'dispatch:perform <RUNBOOK-CODE> pass|fail|skip --input=step=<id> [--input=note=…] (POST agent/perform): `fail` needs a note; an agent may record only a step whose actor is `agent` (403 otherwise); a step may be recorded again while the runbook is open, the latest wins',
+                'effects' => 'each outcome is a runbook_step event on the runbook (meta {runbook_step, outcome, note?}); a comment on every task the step checks; a checked task in the hand-off status (verifying) closes `done` once EVERY step that names it has passed (never one whose own kind locks its status; fail and skip never close); the runbook itself closes when every step has an outcome: `done`, or `resolved` (with the failed step ids) if one failed',
+                'panel' => 'kind.panel = {title: "Runbook", state: "3 of 12 settled", rows: [{label: "<outcome|open> · <host>", value: <do>, emphasis?, url?}], steps: [{id, about, host, kind, actor, path, do, expect, step_note, outcome: pass|fail|skip|null, by, at, note (recorded), url}], next: <id of the first open step>|null, totals: {steps, settled, passed, failed, skipped, open}}; url = dispatch.runbook.hosts[<host>] joined with path (just the path when no base is configured)',
+            ],
             'done' => [
                 'status' => 'the target status (default done). The three CLOSED statuses each mean one thing: done = the prescribed work was completed, nothing left; resolved = dealt with, but NOT as written (partly, differently, or the need went away), note REQUIRED; declined = not done, by decision (reason recommended). All three close the task alike (dependents unblock, an ask returns the ball).',
                 'note' => 'string — what actually happened, recorded as the body of the status event (meta.note). REQUIRED for status=resolved (a 422 otherwise); optional for any other status. CLI: --note / --note-file.',
@@ -362,6 +391,8 @@ class TaskPresenter
                 TaskComment::EVENT_DEPENDENCY_RESOLVED,
                 // TASK-1242 — an agent downloaded an attachment (internal audit).
                 TaskComment::EVENT_ATTACHMENT_FETCHED,
+                // v0.13.0 — a runbook step got an outcome (meta: runbook_step, outcome).
+                TaskComment::EVENT_RUNBOOK_STEP,
             ],
         ];
     }

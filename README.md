@@ -1587,6 +1587,48 @@ it (via `handoff()`/`linkBlockedBy()`/the batch `blocked_by` field).
 
 ---
 
+## Runbooks (v0.13.0)
+
+Agents close work as `verifying` and leave the human a prose "owner check" buried in each task. A **runbook**
+is one task (a task kind, `Sgrjr\Dispatch\Kinds\RunbookKind`) that the agent files instead: ordered steps, each
+naming the task it checks, where it happens, what to do and what should be seen. A person records Pass, Fail
+or Skip per step; the outcome lands on the runbook's timeline and on the checked task, and a checked task whose
+steps have all passed closes itself.
+
+```bash
+php artisan dispatch:runbook steps.json [--title=] [--lane=] [--assign=] [--priority=] [--label=x] [--dry-run] [--json]
+php artisan dispatch:perform RUNBOOK-CODE pass --input=step=753-1 --input="note=Looked right"
+```
+
+```json
+{"title": "Check the invoice reprint", "steps": [
+  {"id": "753-1", "about": ["TASK-753"], "host": "dev", "kind": "page", "actor": "person",
+   "path": "/orders/9", "do": "Open the order and press Reprint.", "expect": "The invoice shows the new total."}
+]}
+```
+
+- A step: `id` (`[a-z0-9-]`, unique), `about` (task codes it checks, may be empty), `host` (a label, e.g. `dev`),
+  `kind` (`page` | `command` | `decision`), `actor` (`person` | `agent`), optional `path` (a page step's relative
+  path, beginning with `/`), `do`, `expect`, optional `note`. Everything is validated before anything is written;
+  a refusal names the step and the field. The steps never change after filing.
+- `--dry-run` prints the plan (steps per host, the checked tasks and which would close when passed) without writing.
+- **Who may record.** A person may record any step. An agent (`dispatch:perform`, the agent API) may record only a
+  step whose `actor` is `agent`; the other is a 403. `fail` needs a note. A step may be recorded again while the
+  runbook is open: the latest wins.
+- **What recording does.** One `runbook_step` event on the runbook (a system event: `comment_count` does not count
+  it); a comment on every task the step checks; a checked task closes `done` once EVERY step naming it has passed,
+  but only from the hand-off status (`dispatch.runbook.handoff_status`, default `verifying`) and never a task whose
+  own kind locks its status; when every step has an outcome the runbook closes itself: `done`, or `resolved` (with
+  the failed step ids) if one failed. The state is derived from the timeline, never stored.
+- **Surfaces.** The task's `kind` block (agent `show`, TaskShow, a host's chat canvas) carries the panel: the
+  documented `title` / `state` / `rows` plus `steps` (each step with its `outcome`, `by`, `at`, `note` and a `url`:
+  `dispatch.runbook.hosts[<host>]` joined with `path`), `next` and `totals`. `dispatch:schema` documents it under
+  `runbook`.
+- **Agent API.** `POST agent/runbook` behind the session scope `runbook`; `dispatch:runbook` is local by default,
+  remote (sticky) while a session token is active, `--local` to force the local DB.
+
+---
+
 ## Next steps
 
 - Read `config/dispatch.php` top to bottom — every option has a comment

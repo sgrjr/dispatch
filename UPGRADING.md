@@ -1,5 +1,26 @@
 # Upgrading `sgrjr/dispatch`
 
+## Runbooks (v0.13.0)
+
+**A new task kind, `runbook`, and a new agent verb, `runbook`.** An agent files ONE task of ordered, structured
+check steps (`dispatch:runbook steps.json`) instead of a prose "owner check" on a `verifying` task; a person
+records Pass / Fail / Skip per step (`dispatch:perform`), and a checked task whose steps all passed closes itself.
+See the README section "Runbooks". No migration.
+
+- **A host that REPLACES `task_kinds` in its own config** must add `'runbook' => \Sgrjr\Dispatch\Kinds\RunbookKind::class`
+  (the default config has it). Without it a runbook task degrades to the default controls: no actions, no panel.
+- **A host that pins `agent.verbs`** must add `runbook` (the grant ceiling still includes it unless it is in
+  `agent.disabled_verbs`, but a session commissioned with no explicit scopes only gets the pinned list).
+- **Existing agent sessions lack the scope** until re-requested: `POST agent/runbook` answers 403 for a session
+  approved before this release.
+- New config `dispatch.runbook` (`type`, `handoff_status`, `hosts`); a published config that lacks it uses the
+  defaults (`verify`, `verifying`, no host bases). New timeline event type `runbook_step`.
+- `TaskActions::currentAgentMeta()` is new: a kind's `perform()` can read who the agent was.
+
+```bash
+composer update sgrjr/dispatch
+```
+
 ## An Ask is a `question` (v0.12.3)
 
 **A handoff ASK's task is now filed as type `question`**, not as the asked-about task's type: every question on the

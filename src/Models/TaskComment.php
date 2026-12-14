@@ -47,6 +47,10 @@ class TaskComment extends Model
     // audit). Internal, attributed to the session in meta, never notifies,
     // and recorded once per (session, attachment): a re-fetch is not news.
     public const EVENT_ATTACHMENT_FETCHED = 'attachment_fetched';
+    // v0.13.0 — one step of a RUNBOOK got an outcome (Runbooks::record): `meta`
+    // carries {runbook_step, outcome}. A system event, so `comment_count` (human
+    // comments only) never counts it; the runbook's state is read back from it.
+    public const EVENT_RUNBOOK_STEP = 'runbook_step';
 
     protected $table = 'dispatch_task_comments';
 

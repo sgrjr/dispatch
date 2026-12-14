@@ -17,6 +17,7 @@ use Sgrjr\Dispatch\Services\AgentSessionService;
 use Sgrjr\Dispatch\Services\AttachmentService;
 use Sgrjr\Dispatch\Services\DispatchBatchService;
 use Sgrjr\Dispatch\Services\DispatchTaskService;
+use Sgrjr\Dispatch\Services\Runbooks;
 use Sgrjr\Dispatch\Support\Anchor;
 use Sgrjr\Dispatch\Support\DueDate;
 use Sgrjr\Dispatch\Support\TaskPresenter;
@@ -547,6 +548,53 @@ class AgentController extends Controller
 
         return response()->json([
             'task' => TaskPresenter::toArray($task),
+        ], 201);
+    }
+
+    /**
+     * v0.13.0 — file a RUNBOOK (a task kind): ordered steps a person checks
+     * instead of a prose "owner check" on a `verifying` task. Everything is
+     * validated by Runbooks (a refusal names the step and field: 422), so
+     * nothing is half-filed. `dry_run` validates and returns the plan (steps per
+     * host, the tasks checked and which would close) without writing. Recording
+     * an outcome is no verb of its own: `perform` (pass | fail | skip).
+     */
+    public function runbook(Request $request): JsonResponse
+    {
+        $s = $this->session($request);
+
+        $v = $request->validate([
+            'title' => ['nullable', 'string'],
+            'steps' => ['nullable', 'array'],
+            'lane' => ['nullable', 'string'],
+            'assignee' => ['nullable', 'string'],
+            'priority' => ['nullable', 'string'],
+            'labels' => ['nullable', 'array'],
+            'labels.*' => ['string'],
+            'dry_run' => ['nullable', 'boolean'],
+        ]);
+
+        $runbooks = app(Runbooks::class);
+        $payload = array_filter($v, fn ($value) => $value !== null);
+        unset($payload['dry_run']);
+        if (empty($payload['lane']) && ($default = $this->defaultAddLane($s)) !== null) {
+            $payload['lane'] = $default;
+        }
+
+        try {
+            if ($request->boolean('dry_run')) {
+                return response()->json(['dry_run' => true, 'plan' => $runbooks->plan($payload)]);
+            }
+
+            $plan = $runbooks->plan($payload);
+            $task = $runbooks->file($payload, null, $this->agentMeta($s));
+        } catch (\InvalidArgumentException $e) {
+            abort(422, $e->getMessage());
+        }
+
+        return response()->json([
+            'task' => TaskPresenter::toArray($task->fresh()->load('labels')),
+            'plan' => $plan,
         ], 201);
     }
 

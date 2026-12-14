@@ -41,7 +41,7 @@ class AgentSessionService
      * bytes. A read, the same sensitivity tier as `show` (which already hands
      * the session internal notes and exception context).
      */
-    public const KNOWN_VERBS = ['next', 'queue', 'show', 'add', 'note', 'done', 'claim', 'batch', 'handoff', 'perform', 'attachment', 'attach'];
+    public const KNOWN_VERBS = ['next', 'queue', 'show', 'add', 'note', 'done', 'claim', 'batch', 'handoff', 'perform', 'attachment', 'attach', 'runbook'];
 
     /**
      * Register a pending session and return the one-time bootstrap payload.

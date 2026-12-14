@@ -289,6 +289,27 @@ parse against that instead of guessing field names from examples.
    hand-off too**, not just a `done`, since that is precisely the case where
    someone else has to find your code later.
 
+   **When a close needs a human check, post a runbook** (`dispatch:runbook`)
+   instead of leaving a prose list on a `verifying` task. A runbook is ONE task
+   of ordered steps (what to open, what to do, what should be seen); the person
+   records Pass / Fail / Skip per step, and each checked task closes itself once
+   all its steps pass. Hand the checked task back as `verifying` as usual, and
+   name it in `about`. Write `steps.json`, try `--dry-run`, then file it:
+
+   ```json
+   {"title": "Check the invoice reprint", "steps": [
+     {"id": "753-1", "about": ["TASK-753"], "host": "dev", "kind": "page", "actor": "person",
+      "path": "/orders/9", "do": "Open the order and press Reprint.", "expect": "The invoice shows the new total."}
+   ]}
+   ```
+
+   ```bash
+   php artisan dispatch:runbook steps.json --dry-run && php artisan dispatch:runbook steps.json
+   ```
+
+   Mark a step `"actor": "agent"` only when you may record its outcome yourself
+   (`dispatch:perform <RUNBOOK> pass --input=step=<id>`); a person's step is theirs.
+
    **Stamp run metrics (optional).** To memorialize what the run cost —
    tokens, cost, tool usage, duration — add `--with-metrics` to the same
    `done` call. The numbers come from the transcript, not your say-so (you

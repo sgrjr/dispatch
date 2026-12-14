@@ -51,6 +51,10 @@ Route::middleware(['dispatch.agent', 'throttle:dispatch-agent-verb'])->group(fun
     // any session can be granted the scope — see UPGRADING.md.
     Route::post('handoff', [AgentController::class, 'handoff'])->middleware('dispatch.agent.scope:handoff')->name('handoff');
     Route::post('add', [AgentController::class, 'add'])->middleware('dispatch.agent.scope:add')->name('add');
+    // v0.13.0 — file a runbook (a task kind). A host that pins `agent.verbs`
+    // must add `runbook` before any session can be granted the scope — see
+    // UPGRADING.md. Recording a step's outcome is `perform`, not a verb.
+    Route::post('runbook', [AgentController::class, 'runbook'])->middleware('dispatch.agent.scope:runbook')->name('runbook');
     Route::post('note', [AgentController::class, 'note'])->middleware('dispatch.agent.scope:note')->name('note');
     Route::post('done', [AgentController::class, 'done'])->middleware('dispatch.agent.scope:done')->name('done');
     // TASK-1188 — run a task kind's action (agentAllowed ones only). A host
